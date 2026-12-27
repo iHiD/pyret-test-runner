@@ -7,5 +7,7 @@ Dockerfile
 bin/run-in-docker.sh
 bin/run-tests-in-docker.sh
 bin/run-tests.sh
+bin/run-program-tests.sh
 tests/
+program-tests/
 node_modules/
