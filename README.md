@@ -56,6 +56,8 @@ The program's output, error output and exit code are its own.
 `check` blocks in the program are left out of the build.
 `bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
+
 [pyret]: https://pyret.org/
 [pyret-npm]: https://www.npmjs.com/package/pyret-npm
 [nodejs]: https://nodejs.org/en
