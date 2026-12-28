@@ -18,23 +18,28 @@ if [[ -z "$1" ]]; then
     exit 1
 fi
 
+# The calls pipe stays open while the compiler runs, so a caller that reads
+# the pipe until it closes reads everything the build sends.
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n' > "${INTEROP_CALLS}"
+    exec 9> "${INTEROP_CALLS}"
+    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.structured_errors\n' >&9
 fi
 
 input_dir="${1%/}"
 compiler_dir="$(dirname "$(realpath "$(command -v pyret)")")/pyret-lang/build/ts-compiler"
+support_dir="$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../program-support"
 
 cd "${input_dir}" || exit 1
 mkdir -p build
 
 # The pyret command starts a compile server that keeps running in the background.
 # Calling the compiler itself leaves no process behind.
-exec node --stack-size=8192 "${compiler_dir}/pyret.js" \
+# errors-compile.js sends each syntax and compile error on the calls pipe.
+exec node --stack-size=8192 -r "${support_dir}/errors-compile.js" "${compiler_dir}/pyret.js" \
     --build-runnable main.arr \
     --outfile build/main.jarr \
     --compiled-dir build/compiled \
     --compiled-read-only-dir "${compiler_dir}/lib-compiled" \
-    --standalone-file "${compiler_dir}/js/handalone.js" \
+    --standalone-file "${support_dir}/handalone.js" \
     -no-check-mode \
     -no-display-progress
