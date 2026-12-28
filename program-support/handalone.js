@@ -42,8 +42,8 @@ requirejs(["pyret-base/js/runtime", "pyret-base/js/post-load-hooks", "pyret-base
     // TODO: this is semantically different. Is this ok?
     stdin: process.stdin,
   });
-  // Worlds: no module has loaded yet.
-  worldsHooks("started", runtime);
+  // Worlds: no module has loaded yet. The hooks can't reach requirejs, so they get the program.
+  worldsHooks("started", runtime, program);
 
   var EXIT_SUCCESS = 0;
   var EXIT_ERROR = 1;
