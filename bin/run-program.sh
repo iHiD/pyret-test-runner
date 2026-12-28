@@ -21,17 +21,19 @@ if [[ -z "$1" ]]; then
     exit 1
 fi
 
+input_dir="${1%/}"
+pyret_dir="$(dirname "$(realpath "$(command -v pyret)")")"
+support_dir="$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../program-support"
+
+cd "${input_dir}" || exit 1
+
 # The program inherits this open end of the calls pipe, so a caller that reads
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n' >&9
+    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.structured_errors\n' >&9
 fi
 
-input_dir="${1%/}"
-pyret_dir="$(dirname "$(realpath "$(command -v pyret)")")"
-
-cd "${input_dir}" || exit 1
-
 # The standalone program loads a few packages that are installed next to Pyret.
-NODE_PATH="${pyret_dir}/node_modules" exec node build/main.jarr
+# errors.js sends a runtime error on the calls pipe.
+NODE_PATH="${pyret_dir}/node_modules" exec node -r "${support_dir}/errors.js" build/main.jarr
