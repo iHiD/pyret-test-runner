@@ -14,7 +14,7 @@
 set -uo pipefail
 
 # bin/run-program.sh sends this line before the program starts.
-launched=$'@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n'
+launched=$'@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.stdout_per_line\n'
 exit_code=0
 
 function fail {
@@ -30,6 +30,11 @@ maze_dir="$(mktemp -d)"
 cp program-tests/maze/* "${maze_dir}"
 broken_dir="$(mktemp -d)"
 cp program-tests/does-not-compile/* "${broken_dir}"
+prints_dir="$(mktemp -d)"
+cp program-tests/prints/* "${prints_dir}"
+
+# The program that check runs.
+program_dir="${maze_dir}"
 
 # Runs the built program, answers each call with the next argument (or "ok"
 # once they run out), and compares the calls, the output and the exit code.
@@ -41,10 +46,11 @@ function check {
   mkfifo "${work_dir}/calls" "${work_dir}/replies"
 
   INTEROP_CALLS="${work_dir}/calls" INTEROP_REPLIES="${work_dir}/replies" \
-    bin/run-program.sh "${maze_dir}" > "${work_dir}/output" 2>&1 &
+    bin/run-program.sh "${program_dir}" > "${work_dir}/output" 2>&1 &
   local pid=$!
 
-  exec 3< "${work_dir}/calls" 4> "${work_dir}/replies"
+  # Opening the replies pipe for reading too means this never waits for a program that fails before it opens it.
+  exec 3< "${work_dir}/calls" 4<> "${work_dir}/replies"
   while IFS= read -r line <&3; do
     calls+="${line}"$'\n'
     [[ "${line}" == @* ]] && continue
@@ -77,11 +83,11 @@ else
 fi
 
 check "calls carry their lines and replies reach the program" \
-  "${launched}"$'program_started\t0\nmove\t3\ncan_move\t4\nturn_left\t5\n' "finished" 0 \
+  "${launched}"$'program_started\t0\nmove\t3\ncan_move\t4\nturn_left\t5\n@stdout_written\t10\tfinished\n' "" 0 \
   'ok' 'ok' 'ok\ttrue' 'ok'
 
 check "a false reply takes the other branch" \
-  "${launched}"$'program_started\t0\nmove\t3\ncan_move\t4\nturn_right\t7\n' "finished" 0 \
+  "${launched}"$'program_started\t0\nmove\t3\ncan_move\t4\nturn_right\t7\n@stdout_written\t10\tfinished\n' "" 0 \
   'ok' 'ok' 'ok\tfalse' 'ok'
 
 check "an error reply stops the program with exit code 1" \
@@ -91,6 +97,14 @@ check "an error reply stops the program with exit code 1" \
 check "a done reply stops the program with exit code 0" \
   "${launched}"$'program_started\t0\nmove\t3\n' "" 0 \
   'ok' 'done'
+
+bin/build-program.sh "${prints_dir}" > /dev/null 2>&1
+program_dir="${prints_dir}"
+
+# A print inside a function has its own line, and the print that called the
+# function has the line of the call. Tabs and new lines are escaped.
+check "each print is sent with its line" \
+  "${launched}"$'program_started\t0\n@stdout_written\t4\tdoubling \n@stdout_written\t8\t42\nmove\t9\n@stdout_written\t11\t0\n@stdout_written\t11\t1\n@stdout_written\t13\ttab\\there\\n\n' "" 0
 
 name="a compile error names its line and fails the build"
 build_output="$(bin/build-program.sh "${broken_dir}" 2>&1)"
