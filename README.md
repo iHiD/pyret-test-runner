@@ -56,7 +56,18 @@ The program's output, error output and exit code are its own.
 `check` blocks in the program are left out of the build.
 `bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout` and `programs.stdout_per_line`, separated by tabs.
+
+The build uses the runner's own copy of Pyret's standalone file, `program-support/handalone.js`.
+It runs the hooks that `bin/run-program.sh` loads with `node -r`, once the runtime exists and when the program fails.
+
+### Stdout per line
+
+`bin/run-program.sh` loads `program-support/stdout.js`, which replaces the function that Pyret's `print` and `display` write through.
+Each print is sent as `@stdout_written` with its line and text, in place of reaching stdout.
+The line comes from the JavaScript stack and the source map of `main.arr`, as the world's calls find theirs, so a print inside a function has its own line.
+A print from the world's library has no line.
+With no calls pipe, prints reach stdout as before.
 
 [pyret]: https://pyret.org/
 [pyret-npm]: https://www.npmjs.com/package/pyret-npm
