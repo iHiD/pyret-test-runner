@@ -56,7 +56,22 @@ The program's output, error output and exit code are its own.
 `check` blocks in the program are left out of the build.
 `bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout` and `programs.executed_lines`, separated by tabs.
+
+The build uses the runner's own copy of Pyret's standalone file, `program-support/handalone.js`.
+It runs the hooks that `bin/run-program.sh` loads with `node -r`, once the runtime exists and when the program fails.
+
+### Executed lines
+
+The program sends `@line_started` before each statement of `main.arr`, and `@variable_changed` after each binding and each assignment.
+`bin/build-program.sh` loads `program-support/trace-compile.js` into Pyret's compiler.
+Once `main.arr` has passed the compiler's checks, it puts a call to `worldsLine` before each statement and a call to `worldsVar` after each binding, so no statement moves.
+`bin/run-program.sh` loads `program-support/trace.js`, which defines both on Pyret's runtime.
+
+- A function's parameters, a `for` loop's variables and the names bound by a `cases` branch or a `let` are sent at the start of the body, on the header's line.
+- Values are written as Pyret's `torepr` writes them, such as `"two"` and `[list: 1, 2]`.
+- After 10,000 lines, the program sends `@lines_stopped` and no more lines or variables.
+- If the traced build fails, the script builds `main.arr` as it is, and `bin/run-program.sh` leaves `programs.executed_lines` out of `@launched`.
 
 [pyret]: https://pyret.org/
 [pyret-npm]: https://www.npmjs.com/package/pyret-npm
