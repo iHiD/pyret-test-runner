@@ -27,8 +27,9 @@ support_dir="$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../program-support"
 
 cd "${input_dir}" || exit 1
 
-features='tests.results_per_test\ttests.task_ids\tprograms.stdout'
-hooks=()
+features='tests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.structured_errors\tprograms.stdout_per_line'
+# errors.js sends a runtime error, and stdout.js sends each print, on the calls pipe.
+hooks=(-r "${support_dir}/errors.js" -r "${support_dir}/stdout.js")
 if [ "$(cat build/tracing 2> /dev/null)" == "traced" ]; then
     features+='\tprograms.executed_lines'
     hooks+=(-r "${support_dir}/trace.js")

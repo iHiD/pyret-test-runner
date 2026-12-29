@@ -56,7 +56,7 @@ The program's output, error output and exit code are its own.
 `check` blocks in the program are left out of the build.
 `bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout` and `programs.executed_lines`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout`, `programs.executed_lines`, `programs.structured_errors` and `programs.stdout_per_line`, separated by tabs.
 
 The build uses the runner's own copy of Pyret's standalone file, `program-support/handalone.js`.
 It runs the hooks that `bin/run-program.sh` loads with `node -r`, once the runtime exists and when the program fails.
@@ -72,6 +72,30 @@ Once `main.arr` has passed the compiler's checks, it puts a call to `worldsLine`
 - Values are written as Pyret's `torepr` writes them, such as `"two"` and `[list: 1, 2]`.
 - After 10,000 lines, the program sends `@lines_stopped` and no more lines or variables.
 - If the traced build fails, the script builds `main.arr` as it is, and `bin/run-program.sh` leaves `programs.executed_lines` out of `@launched`.
+
+The traced build runs without the calls pipe, so only the plain build sends syntax and compile errors.
+
+### Structured errors
+
+`bin/build-program.sh` loads `program-support/errors-compile.js` into Pyret's compiler.
+It sends each syntax error and each compile error as `@error_raised`, with Pyret's name for it as the type (such as `parse-error-next-token` or `unbound-id`), Pyret's message, the line, `file`, `start_column`, `end_line` and `end_column`.
+The compiler still writes its own message, and the build fails as before.
+
+`bin/run-program.sh` loads `program-support/errors.js`.
+If the program fails, it sends `@error_raised` with the kind `runtime`, the type of Pyret's exception (such as `message-exception`), the message and the innermost place in `main.arr`.
+One `@error_frame_added` follows for each place in Pyret's stack, innermost first, each naming the student's function around it.
+The build writes the student's functions, with their first and last lines, to `build/functions.json`.
+
+Columns count from 1, and an error ends at the column after its last character.
+Pyret's messages name `main.arr` without its folder.
+
+### Stdout per line
+
+`bin/run-program.sh` loads `program-support/stdout.js`, which replaces the function that Pyret's `print` and `display` write through.
+Each print is sent as `@stdout_written` with its line and text, in place of reaching stdout.
+The line comes from the JavaScript stack and the source map of `main.arr`, as the world's calls find theirs, so a print inside a function has its own line.
+A print from the world's library has no line.
+With no calls pipe, prints reach stdout as before.
 
 [pyret]: https://pyret.org/
 [pyret-npm]: https://www.npmjs.com/package/pyret-npm
